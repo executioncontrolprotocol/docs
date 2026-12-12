@@ -73,21 +73,21 @@ ecp plugins
 ```text
 host: started http://127.0.0.1:36169 (idle 15m)
 package                         version  source  manifest
-@executioncontrolprotocol/core  0.60.0   core    ok
+@executioncontrolprotocol/core  0.62.0   core    ok
 ```
 
 The first command that needs the host starts it in the background. It stops on its own after 15 idle minutes. See [Run the host](/guides/host).
 
 ## Write an execution
 
-Save this as `titles.ecp.json`. It takes a list of titles as run input, turns each into a URL slug with a transform step, and returns the slugs.
+Save this as `titles.ecp.json`. It takes a list of titles as run input, turns each into a URL slug with a transform step inside a `forEach` loop, and returns the slugs.
 
 ```json titles.ecp.json
 {
   "schema": "@executioncontrolprotocol.execution",
   "version": "2.0",
   "execution": {
-    "id": "slug-titles",
+    "label": "Slug titles",
     "accepts": {
       "type": "object",
       "properties": { "titles": { "type": "array", "items": { "type": "string" } } },
@@ -95,7 +95,7 @@ Save this as `titles.ecp.json`. It takes a list of titles as run input, turns ea
     },
     "returns": {
       "type": "object",
-      "properties": { "slugs": { "type": "array" } }
+      "properties": { "slugs": { "type": "object" } }
     }
   },
   "steps": [
@@ -103,7 +103,7 @@ Save this as `titles.ecp.json`. It takes a list of titles as run input, turns ea
       "type": "loop",
       "mode": "forEach",
       "id": "each-title",
-      "ref": "state.titles",
+      "input": { "items": { "$ref": "state.titles" } },
       "as": "title",
       "steps": [
         {
@@ -118,13 +118,30 @@ Save this as `titles.ecp.json`. It takes a list of titles as run input, turns ea
           },
           "as": "item"
         }
-      ],
-      "collect": "state.item.slug",
-      "into": "slugs"
+      ]
+    },
+    {
+      "id": "list-slugs",
+      "uses": "@executioncontrolprotocol/core.transform",
+      "accepts": {
+        "type": "object",
+        "properties": { "items": { "type": "array", "items": { "type": "object", "properties": { "slug": { "type": "string" } } } } },
+        "required": ["items"]
+      },
+      "returns": {
+        "type": "object",
+        "properties": { "list": { "type": "array", "items": { "type": "string" } } },
+        "required": ["list"]
+      },
+      "input": { "items": { "$ref": "state.item" } },
+      "script": { "lang": "js", "source": "return { list: input.items.map((item) => item.slug) }" },
+      "as": "slugs"
     }
   ]
 }
 ```
+
+After the loop, `state.item` is an array with one entry per title, so the last step reads it as a list.
 
 ## Validate it
 
@@ -136,7 +153,13 @@ ecp execute titles.ecp.json --validate
 valid
 ```
 
-Validation checks structure, each step's input against its schema, every `$ref`, and types along the data flow. Try breaking it: change `state.item.slug` to `state.item.slugg` and validate again. You get the JSON path of the problem, an error code, and the exit code `2`.
+Validation checks structure, each step's input against its schema, every `$ref`, and types along the data flow. Try breaking it: change `"state.item"` in the last step to `"state.itemx"` and validate again. You get the JSON path of the problem, an error code, a suggestion, and the exit code `2`:
+
+```text
+ECP_MANIFEST_INVALID  1 validation error
+/steps/1/input/items/$ref  ECP_REF_UNRESOLVED  state.itemx is not produced before this step.
+  suggestion: state.item
+```
 
 ## Run it
 
@@ -147,11 +170,14 @@ ecp execute titles.ecp.json --input '{"titles": ["Hello World", "ECP: Execution 
 ```text
 slugify  completed
 slugify  completed
+list-slugs  completed
 {
-  "slugs": [
-    "hello-world",
-    "ecp-execution-control-protocol"
-  ]
+  "slugs": {
+    "list": [
+      "hello-world",
+      "ecp-execution-control-protocol"
+    ]
+  }
 }
 ```
 

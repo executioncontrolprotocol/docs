@@ -1,15 +1,15 @@
 # Control-flow tour
 
-A while loop, a for loop, a parallel node, and a branch with a default arm.
+A for loop, a parallel node, and an if with else whose sides meet at a merge port.
 
-Shows: `while loop`, `for loop`, `parallel`, `branch`, `replace / append modes`, `defaults in accepts`.
+Shows: `for loop`, `parallel paths`, `if / else`, `merge port`.
 
 Run the commands below from this folder (`ecp-examples/control-flow`).
 
 ## Run
 
 ```bash
-ecp execute control-flow.ecp.json --input '{"count": 2, "urgent": true}'
+ecp execute control-flow.ecp.json --input '{"urgent": true}'
 ```
 
-Generated from `examples/catalog.json` for ECP 0.60.0. Do not edit by hand.
+Generated from `examples/catalog.json` for ECP 0.62.0. Do not edit by hand.

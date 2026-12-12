@@ -1,160 +1,91 @@
 ---
 title: "Control flow"
-description: "Branch, loop, and run in parallel in ECP (Execution Control Protocol) executions: expr gates, branch arms, while, for, and forEach loops, and parallel lines."
+description: "Decide, repeat, and run in parallel in ECP (Execution Control Protocol) executions: if nodes with then and else, for and forEach loops, parallel paths, merge ports, and reading values after each."
 ---
 
-Steps in a `steps` array run in order. ECP (Execution Control Protocol) adds three node types for everything else: `branch`, `loop`, and `parallel`. Small JavaScript expressions decide which way the graph goes. They never reshape data.
+Steps in a `steps` array run in order. ECP (Execution Control Protocol) adds three control nodes for everything else: `if`, `loop`, and `parallel`. Control nodes decide what runs; they never reshape data. Like every node, a condition sees only the values you bind to its `input`, never the whole run state.
 
 Every example on this page uses only the bundled `core.transform` capability, so you can run it on a fresh install.
 
-## Expressions
+## `if`
 
-An `expr` is a string holding one JavaScript function with at most one parameter, the state:
-
-```json
-"expr": "(state) => state.items.length > 0 && state.mode !== 'dry-run'"
-```
-
-- In control positions (step gates, branch arms, `while` loops) it must return a boolean, or the run fails with `ECP_EXPR_RESULT_INVALID`.
-- Syntax is checked during validation, with line and column (`ECP_EXPR_INVALID`).
-- It runs in a QuickJS sandbox on a frozen copy of state, with a 50 ms CPU budget and no I/O.
-- `async` functions and generators aren't allowed.
-
-## Gate a step
-
-Add `expr` to any step. When it returns `false`, the step is `skipped` and writes nothing:
+An `if` runs its `then` list when its condition is `true`, and its `else` list otherwise. The condition is one JavaScript expression over the node's own `input`:
 
 ```json
 {
-  "id": "notify",
-  "uses": "@executioncontrolprotocol/core.transform",
-  "expr": "(state) => state.urgent === true",
-  "accepts": { "type": "object", "properties": {} },
-  "returns": { "type": "object", "properties": { "sent": { "type": "boolean" } }, "required": ["sent"] },
-  "script": { "lang": "js", "source": "return { sent: true }" },
-  "as": "notified"
-}
-```
-
-Anything that reads `state.notified` afterwards must handle it being missing, with `"optional": true` and a `fallback` on the `$ref`.
-
-## Branch
-
-A branch runs the **first** arm whose `expr` returns `true`. An arm without `expr` is the default and must come last. If nothing matches and there's no default, nothing runs.
-
-```json
-{
-  "type": "branch",
-  "id": "priority",
-  "branches": [
+  "type": "if",
+  "id": "is-urgent",
+  "label": "Urgent?",
+  "accepts": { "type": "object", "properties": { "urgent": { "type": "boolean" } }, "required": ["urgent"] },
+  "input": { "urgent": { "$ref": "state.urgent" } },
+  "expression": "input.urgent === true",
+  "then": [
     {
-      "label": "urgent",
-      "expr": "(state) => state.urgent === true",
-      "steps": [
-        {
-          "id": "flag-urgent",
-          "uses": "@executioncontrolprotocol/core.transform",
-          "accepts": { "type": "object", "properties": { "text": { "type": "string" } }, "required": ["text"] },
-          "returns": { "type": "object", "properties": { "text": { "type": "string" } }, "required": ["text"] },
-          "input": { "text": { "$ref": "state.subject.text" } },
-          "script": { "lang": "js", "source": "return { text: `URGENT: ${input.text}` }" },
-          "as": "headline"
-        }
-      ]
-    },
+      "id": "flag-urgent",
+      "uses": "@executioncontrolprotocol/core.transform",
+      "accepts": { "type": "object", "properties": { "text": { "type": "string" } }, "required": ["text"] },
+      "returns": { "type": "object", "properties": { "text": { "type": "string" } }, "required": ["text"] },
+      "input": { "text": { "$ref": "state.subject" } },
+      "script": { "lang": "js", "source": "return { text: `URGENT: ${input.text}` }" },
+      "as": "urgent_headline"
+    }
+  ],
+  "else": [
     {
-      "label": "normal",
-      "steps": [
-        {
-          "id": "plain",
-          "uses": "@executioncontrolprotocol/core.transform",
-          "accepts": { "type": "object", "properties": { "text": { "type": "string" } }, "required": ["text"] },
-          "returns": { "type": "object", "properties": { "text": { "type": "string" } }, "required": ["text"] },
-          "input": { "text": { "$ref": "state.subject.text" } },
-          "script": { "lang": "js", "source": "return { text: input.text }" },
-          "as": "headline"
-        }
-      ]
+      "id": "plain",
+      "uses": "@executioncontrolprotocol/core.transform",
+      "accepts": { "type": "object", "properties": { "text": { "type": "string" } }, "required": ["text"] },
+      "returns": { "type": "object", "properties": { "text": { "type": "string" } }, "required": ["text"] },
+      "input": { "text": { "$ref": "state.subject" } },
+      "script": { "lang": "js", "source": "return { text: input.text }" },
+      "as": "plain_headline"
     }
   ]
 }
 ```
 
-Both arms write `headline`, and one always runs because of the default arm, so later steps can read `state.headline` without `optional`.
+- `accepts` and `input` bind the values the condition reads. With no `input`, it sees `{}`.
+- Use `expression` (one expression, such as `input.tier === 'gold'`) or `script` (a body that `return`s a boolean, like a transform script). Not both.
+- `true` runs `then`. `false`, a thrown error, a missing optional input, or a non-boolean result runs `else`, or nothing when there's no `else`. The run record says which side ran and why.
+- `then` needs at least one node. `else` is optional.
+- Expressions run in a QuickJS sandbox on a frozen copy of `input`, with a 50 ms CPU budget and no I/O. Syntax is checked during validation, with line and column (`ECP_EXPR_INVALID`).
+
+There is no separate multi-way node: put another `if` in the `else` list to test a second condition.
+
+### Reading values after an `if`
+
+Only one side runs, so a value written on one side may be missing afterwards. Read it in one of two ways:
+
+- **Merge port.** Give `$ref` a list of paths, one from each side of the same `if`. It resolves to the one value whose side ran:
+
+  ```json
+  "input": { "text": { "$ref": ["state.urgent_headline.text", "state.plain_headline.text"] } }
+  ```
+
+  When every side contributes a path, the value is always present.
+- **Optional reference.** For a value only one side writes, add `"optional": true` and a `"fallback"`.
+
+Validation flags a plain `$ref` to a value that might not exist (`ECP_REF_MAYBE_MISSING`).
 
 ## Loops
 
-One `loop` node type has three modes. Every loop is driven by exactly one of `ref` (a state path, such as `"state.rows"`) or `expr` (a function).
+One `loop` node has two modes. Its `input` is the driver, read once when the loop starts, and `as` names the current index or item inside the body.
 
-| Mode | Driver | Body runs | Required |
-| ---- | ------ | --------- | -------- |
-| `while` (default) | Boolean, checked before every round | Until the driver is `false` or `maxRounds` is reached | `maxRounds` (1 to 1000) |
-| `for` | Integer, read once | That many times (0 to 1000); `state.<as>` is the index | `as` |
-| `forEach` | Array, read once | Once per item (up to 10,000); `state.<as>` is the item | `as`, `collect`, `into` |
+| `mode` | Driver | Body runs | Inside the body |
+| ------ | ------ | --------- | --------------- |
+| `for` | `input.count`, an integer from 0 to 1000 | `count` times | `state.<as>` is the index, from 0 |
+| `forEach` | `input.items`, an array of up to 10,000 items | Once per item | `state.<as>` is the item, `state.<as>Index` its index |
 
-### `while`
-
-Repeat until a condition is met. The body shares state with the run, so update values with `replace` or `merge`:
-
-```json
-{
-  "type": "loop",
-  "id": "count-up",
-  "expr": "(state) => state.counter.n < state.count",
-  "maxRounds": 100,
-  "steps": [
-    {
-      "id": "increment",
-      "uses": "@executioncontrolprotocol/core.transform",
-      "accepts": { "type": "object", "properties": { "n": { "type": "integer" } }, "required": ["n"] },
-      "returns": { "type": "object", "properties": { "n": { "type": "integer" } }, "required": ["n"] },
-      "input": { "n": { "$ref": "state.counter.n" } },
-      "script": { "lang": "js", "source": "return { n: input.n + 1 }" },
-      "as": "counter",
-      "mode": "replace"
-    }
-  ]
-}
-```
-
-`maxRounds` is a safety cap. When the loop stops because of it, the run continues and records a `loop.exhausted` event. A refine-until-good loop around a model call is a typical use.
-
-### `for`
-
-Run the body a fixed number of times. `state.<as>` holds the index (from 0) during the loop and is removed afterwards:
-
-```json
-{
-  "type": "loop",
-  "mode": "for",
-  "id": "ticks",
-  "ref": "state.count",
-  "as": "i",
-  "steps": [
-    {
-      "id": "tick",
-      "uses": "@executioncontrolprotocol/core.transform",
-      "accepts": { "type": "object", "properties": { "i": { "type": "integer" } }, "required": ["i"] },
-      "returns": { "type": "object", "properties": { "label": { "type": "string" } }, "required": ["label"] },
-      "input": { "i": { "$ref": "state.i" } },
-      "script": { "lang": "js", "source": "return { label: `tick ${input.i}` }" },
-      "as": "log",
-      "mode": "append"
-    }
-  ]
-}
-```
+Each round or item runs on its own copy of state. When the loop finishes, every key the body wrote with `as` becomes an **array** in the parent state, one entry per round or item, in order. A body that wrote `slug` leaves `state.slug` as `string[]` after the loop. Entries are `null` where the writer didn't run, and a `for` loop with a `count` of 0 leaves `[]`. Nested loops leave arrays of arrays.
 
 ### `forEach`
-
-Run the body once per array item. Each item gets its **own copy** of state, with the item at `state.<as>` and its index at `state.<as>Index`. Writes inside the body stay in that copy (so `create` is fine). After the body, `collect` picks one value from the item's copy, and when every item is done, `state.<into>` holds the collected values in item order.
 
 ```json
 {
   "type": "loop",
   "mode": "forEach",
   "id": "each-title",
-  "ref": "state.titles",
+  "input": { "items": { "$ref": "state.titles" } },
   "as": "title",
   "concurrency": 4,
   "onError": "continue",
@@ -166,40 +97,67 @@ Run the body once per array item. Each item gets its **own copy** of state, with
       "returns": { "type": "object", "properties": { "slug": { "type": "string" } }, "required": ["slug"] },
       "input": { "title": { "$ref": "state.title" } },
       "script": { "lang": "js", "source": "return { slug: input.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') }" },
-      "as": "item"
+      "as": "slugged"
     }
-  ],
-  "collect": "state.item.slug",
-  "into": "slugs"
+  ]
 }
 ```
+
+After the loop, `state.slugged` is an array of `{ "slug": ... }` objects in title order.
 
 | Field | Meaning |
 | ----- | ------- |
 | `concurrency` | Items running at once, 1 to 32. Default 1. |
-| `onError` | `"fail"` (default): stop starting items and fail with the lowest-index error; nothing is committed. `"continue"`: a failed item collects `null` and its error goes to `state.<into>Errors`. |
-
-Use `ref` rather than `expr` to drive a `forEach`, so validation knows the item type. An `expr` driver works, but item types are unknown until run time (`ECP_LOOP_UNTYPED` warning).
+| `onError` | `"fail"` (default): stop starting items and fail the run with the lowest-index error. `"continue"`: a failed item leaves `null` in each array, and the run goes on. |
 
 On resume after an interruption, finished items are reused and only unfinished items run again.
 
+### `for`
+
+Run the body a fixed number of times:
+
+```json
+{
+  "type": "loop",
+  "mode": "for",
+  "id": "ticks",
+  "input": { "count": { "$ref": "state.count" } },
+  "as": "i",
+  "steps": [
+    {
+      "id": "tick",
+      "uses": "@executioncontrolprotocol/core.transform",
+      "accepts": { "type": "object", "properties": { "i": { "type": "integer" } }, "required": ["i"] },
+      "returns": { "type": "object", "properties": { "label": { "type": "string" } }, "required": ["label"] },
+      "input": { "i": { "$ref": "state.i" } },
+      "script": { "lang": "js", "source": "return { label: `tick ${input.i}` }" },
+      "as": "tick"
+    }
+  ]
+}
+```
+
+After the loop, `state.tick` holds one `{ "label": ... }` per round. The index (`state.i`) and the item are readable only inside the body.
+
+There is no `while` loop. To repeat until something is good enough, run a fixed number of rounds with `for` and pick the result afterwards.
+
 ## Parallel
 
-A `parallel` node runs two or more **lines** at the same time. Each line is an array of nodes that runs in order.
+A `parallel` node runs two or more **paths** at the same time. Each path is an array of nodes that runs in order. The node after the `parallel` runs once every path has finished.
 
 ```json
 {
   "type": "parallel",
   "id": "prepare",
   "maxConcurrency": 2,
-  "branches": [
+  "paths": [
     [
       {
         "id": "subject",
         "uses": "@executioncontrolprotocol/core.transform",
         "accepts": { "type": "object", "properties": { "n": { "type": "integer" } }, "required": ["n"] },
         "returns": { "type": "object", "properties": { "text": { "type": "string" } }, "required": ["text"] },
-        "input": { "n": { "$ref": "state.counter.n" } },
+        "input": { "n": { "$ref": "state.count" } },
         "script": { "lang": "js", "source": "return { text: `Counted to ${input.n}` }" },
         "as": "subject"
       }
@@ -218,13 +176,16 @@ A `parallel` node runs two or more **lines** at the same time. Each line is an a
 }
 ```
 
-- Lines can't read each other's outputs or write the same key; validation checks both.
+- Paths can't read each other's outputs or write the same key; validation checks both.
+- After the `parallel`, every path's outputs are present.
 - `maxConcurrency` defaults to the host setting (4).
-- If one line fails, the others are cancelled and the run fails with the first error.
+- If one path fails, the others are cancelled and the run fails with the first error.
 
 ## Nesting
 
-Nodes nest freely: loops inside branch arms, parallel lines inside a `forEach` body, and so on. Ids stay unique across the whole document. In run records, steps inside loops are keyed by round (`increment#2`) or item (`slugify#i3`).
+Control nodes nest freely: an `if` inside a `forEach` body, a `parallel` on one side of an `if`, a loop inside a loop. Ids stay unique across the whole document. In run records, steps inside loops are keyed by round (`tick#2`) or item (`slugify#i3`).
+
+A node that isn't part of the flow can be kept in the top-level `detached` list while you edit. It never runs, and validation reports it (`ECP_NODE_DETACHED`) until you connect it or remove it.
 
 ## Failure behavior
 

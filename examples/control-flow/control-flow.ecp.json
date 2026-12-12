@@ -2,13 +2,14 @@
   "schema": "@executioncontrolprotocol.execution",
   "version": "2.0",
   "execution": {
-    "id": "control-flow-tour",
+    "label": "Control flow tour",
     "accepts": {
       "type": "object",
       "properties": {
         "count": {
           "type": "integer",
           "minimum": 0,
+          "maximum": 20,
           "default": 3
         },
         "urgent": {
@@ -16,83 +17,32 @@
           "default": false
         }
       }
+    },
+    "returns": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          }
+        }
+      }
     }
   },
   "steps": [
     {
-      "id": "start",
-      "uses": "@executioncontrolprotocol/core.transform",
-      "accepts": {
-        "type": "object",
-        "properties": {}
-      },
-      "returns": {
-        "type": "object",
-        "properties": {
-          "n": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "n"
-        ]
-      },
-      "script": {
-        "lang": "js",
-        "source": "return { n: 0 }"
-      },
-      "as": "counter"
-    },
-    {
-      "type": "loop",
-      "id": "count-up",
-      "expr": "(state) => state.counter.n < state.count",
-      "maxRounds": 100,
-      "steps": [
-        {
-          "id": "increment",
-          "uses": "@executioncontrolprotocol/core.transform",
-          "accepts": {
-            "type": "object",
-            "properties": {
-              "n": {
-                "type": "integer"
-              }
-            },
-            "required": [
-              "n"
-            ]
-          },
-          "returns": {
-            "type": "object",
-            "properties": {
-              "n": {
-                "type": "integer"
-              }
-            },
-            "required": [
-              "n"
-            ]
-          },
-          "input": {
-            "n": {
-              "$ref": "state.counter.n"
-            }
-          },
-          "script": {
-            "lang": "js",
-            "source": "return { n: input.n + 1 }"
-          },
-          "as": "counter",
-          "mode": "replace"
-        }
-      ]
-    },
-    {
       "type": "loop",
       "mode": "for",
       "id": "ticks",
-      "ref": "state.count",
+      "label": "Tick count times",
+      "input": {
+        "count": {
+          "$ref": "state.count"
+        }
+      },
       "as": "i",
       "steps": [
         {
@@ -129,15 +79,16 @@
             "lang": "js",
             "source": "return { label: `tick ${input.i}` }"
           },
-          "as": "log",
-          "mode": "append"
+          "as": "tick"
         }
       ]
     },
     {
       "type": "parallel",
       "id": "prepare",
-      "branches": [
+      "label": "Prepare in parallel",
+      "maxConcurrency": 2,
+      "paths": [
         [
           {
             "id": "subject",
@@ -145,12 +96,20 @@
             "accepts": {
               "type": "object",
               "properties": {
-                "n": {
-                  "type": "integer"
+                "ticks": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               },
               "required": [
-                "n"
+                "ticks"
               ]
             },
             "returns": {
@@ -165,13 +124,13 @@
               ]
             },
             "input": {
-              "n": {
-                "$ref": "state.counter.n"
+              "ticks": {
+                "$ref": "state.tick"
               }
             },
             "script": {
               "lang": "js",
-              "source": "return { text: `Counted to ${input.n}` }"
+              "source": "return { text: `Counted ${input.ticks.length} ticks` }"
             },
             "as": "subject"
           }
@@ -205,93 +164,149 @@
       ]
     },
     {
-      "type": "branch",
-      "id": "priority",
-      "branches": [
-        {
-          "label": "urgent",
-          "expr": "(state) => state.urgent === true",
-          "steps": [
-            {
-              "id": "flag-urgent",
-              "uses": "@executioncontrolprotocol/core.transform",
-              "accepts": {
-                "type": "object",
-                "properties": {
-                  "text": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "text"
-                ]
-              },
-              "returns": {
-                "type": "object",
-                "properties": {
-                  "text": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "text"
-                ]
-              },
-              "input": {
-                "text": {
-                  "$ref": "state.subject.text"
-                }
-              },
-              "script": {
-                "lang": "js",
-                "source": "return { text: `URGENT: ${input.text}` }"
-              },
-              "as": "headline"
-            }
-          ]
+      "type": "if",
+      "id": "is-urgent",
+      "label": "Urgent?",
+      "accepts": {
+        "type": "object",
+        "properties": {
+          "urgent": {
+            "type": "boolean"
+          }
         },
+        "required": [
+          "urgent"
+        ]
+      },
+      "input": {
+        "urgent": {
+          "$ref": "state.urgent"
+        }
+      },
+      "expression": "input.urgent === true",
+      "then": [
         {
-          "label": "normal",
-          "steps": [
-            {
-              "id": "plain",
-              "uses": "@executioncontrolprotocol/core.transform",
-              "accepts": {
-                "type": "object",
-                "properties": {
-                  "text": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "text"
-                ]
-              },
-              "returns": {
-                "type": "object",
-                "properties": {
-                  "text": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "text"
-                ]
-              },
-              "input": {
-                "text": {
-                  "$ref": "state.subject.text"
-                }
-              },
-              "script": {
-                "lang": "js",
-                "source": "return { text: input.text }"
-              },
-              "as": "headline"
+          "id": "flag-urgent",
+          "uses": "@executioncontrolprotocol/core.transform",
+          "accepts": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ]
+          },
+          "returns": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ]
+          },
+          "input": {
+            "text": {
+              "$ref": "state.subject.text"
             }
-          ]
+          },
+          "script": {
+            "lang": "js",
+            "source": "return { text: `URGENT: ${input.text}` }"
+          },
+          "as": "urgent_headline"
+        }
+      ],
+      "else": [
+        {
+          "id": "plain",
+          "uses": "@executioncontrolprotocol/core.transform",
+          "accepts": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ]
+          },
+          "returns": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ]
+          },
+          "input": {
+            "text": {
+              "$ref": "state.subject.text"
+            }
+          },
+          "script": {
+            "lang": "js",
+            "source": "return { text: input.text }"
+          },
+          "as": "plain_headline"
         }
       ]
+    },
+    {
+      "id": "compose",
+      "label": "Compose the message",
+      "uses": "@executioncontrolprotocol/core.transform",
+      "accepts": {
+        "type": "object",
+        "properties": {
+          "headline": {
+            "type": "string"
+          },
+          "footer": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "headline",
+          "footer"
+        ]
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "input": {
+        "headline": {
+          "$ref": [
+            "state.urgent_headline.text",
+            "state.plain_headline.text"
+          ]
+        },
+        "footer": {
+          "$ref": "state.footer.text"
+        }
+      },
+      "script": {
+        "lang": "js",
+        "source": "return { text: `${input.headline} (${input.footer})` }"
+      },
+      "as": "message"
     }
   ]
 }

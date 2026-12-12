@@ -12,4 +12,4 @@ Run the commands below from this folder (`ecp-examples/reshape-items`).
 ecp execute reshape.ecp.json --input '{"items": [{"title": "First"}, {"title": "Second"}]}'
 ```
 
-Generated from `examples/catalog.json` for ECP 0.60.0. Do not edit by hand.
+Generated from `examples/catalog.json` for ECP 0.62.0. Do not edit by hand.

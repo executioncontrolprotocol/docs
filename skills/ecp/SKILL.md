@@ -12,7 +12,7 @@ description: >-
 license: Apache-2.0
 compatibility: Requires Node.js 22.12+ and the ecp CLI (npm install -g @executioncontrolprotocol/cli).
 metadata:
-  version: "0.60.0"
+  version: "0.62.0"
   homepage: "https://executioncontrolprotocol.io"
 ---
 
@@ -30,7 +30,7 @@ Everything goes through three operations, identical on every surface:
 
 ## Before you start
 
-1. `ecp --version` must print 0.60.0 or later. If `ecp` is missing or older, follow the **ecp-setup** skill.
+1. `ecp --version` must print 0.62.0 or later. If `ecp` is missing or older, follow the **ecp-setup** skill.
 2. Examples on disk: if `./ecp-examples/index.json` is missing, or its `ecpVersion` differs from this skill's `metadata.version`, download them (this also refreshes them after `npx skills update`):
 
    ```bash
@@ -45,14 +45,14 @@ Everything goes through three operations, identical on every surface:
 
 [//]: # (examples:start)
 
-Examples for ECP 0.60.0 (`ecp-examples/index.json` lists every file and run command):
+Examples for ECP 0.62.0 (`ecp-examples/index.json` lists every file and run command):
 
 | Example | What it shows | Plugins |
 | ------- | ------------- | ------- |
 | `hello` | One core.transform step: the smallest useful execution. | core only |
 | `list-stats` | Run input as an object wrapping a list, and one transform that computes sum, max, and mean. | core only |
-| `slug-titles` | Run input, a forEach loop with a transform per item, and collect/into. | core only |
-| `control-flow` | A while loop, a for loop, a parallel node, and a branch with a default arm. | core only |
+| `slug-titles` | Run input, a forEach loop with a transform per item, and reading the loop results as an array. | core only |
+| `control-flow` | A for loop, a parallel node, and an if with else whose sides meet at a merge port. | core only |
 | `open-orders` | Parse a CSV file next to the execution, then filter and total the open rows. | core only |
 | `reshape-items` | Reshape an items array into a title and count with one transform step. | core only |
 | `jsonata-names` | Pick names from a list with a JSONata expression instead of JavaScript. | `jsonata` |
@@ -100,35 +100,33 @@ Start new executions by copying the closest example. Each example folder has a R
 ```
 
 - **Document:** `schema` and `version` are constants. `execution.accepts` property names become state keys (run input); `execution.returns` picks the result keys. Storage assigns the id when you commit (from the file name or `execution.label`). Unknown fields are errors.
-- **Step:** `id` (unique in the whole file), `uses` (capability id), `input`, `as` (state key for the output), optional `mode` (`create` default, `replace`, `merge`, `append`), `expr` gate, `config` id, `label`.
-- **State:** read with `{ "$ref": "state.key.path.0" }`. A value that may be missing (gated step, one branch arm) needs `"optional": true` and usually a `"fallback"`.
-- **Markers** (`$ref`, `$state`, `$script`) only appear inside `input` values. Node fields (`uses`, `as`, `expr`, loop `ref`) are plain.
+- **Step:** `id` (unique in the whole file), `uses` (capability id), `input`, `as` (state key for the output), optional `mode` (`create` default, `replace`, `merge`, `append`), `config` id, `label`.
+- **State:** read with `{ "$ref": "state.key.path.0" }`. A value written on only one side of an `if` needs a merge port (`{ "$ref": ["state.a", "state.b"] }`, one path per side) or `"optional": true` with a `"fallback"`.
+- **Markers** (`$ref`, `$state`, `$script`) only appear inside `input` values. Node fields (`uses`, `as`, `mode`, an `if`'s `expression`) are plain.
 - **Never** put secrets, `$secret`, or `$env` in an execution.
 
 ### Control flow
 
 ```json
-{ "type": "branch", "id": "route", "branches": [
-  { "label": "big", "expr": "(state) => state.count > 10", "steps": [ ... ] },
-  { "label": "default", "steps": [ ... ] } ] }
+{ "type": "if", "id": "big", "accepts": { "type": "object", "properties": { "count": { "type": "integer" } }, "required": ["count"] },
+  "input": { "count": { "$ref": "state.count" } }, "expression": "input.count > 10",
+  "then": [ ... ], "else": [ ... ] }
 ```
 
 ```json
-{ "type": "loop", "id": "refine", "expr": "(state) => state.draft.score < 0.8", "maxRounds": 3, "steps": [ ... ] }
-{ "type": "loop", "mode": "for", "id": "repeat", "ref": "state.count", "as": "i", "steps": [ ... ] }
-{ "type": "loop", "mode": "forEach", "id": "each", "ref": "state.rows", "as": "row", "steps": [ ... ],
-  "collect": "state.item", "into": "results", "concurrency": 4, "onError": "continue" }
+{ "type": "loop", "mode": "for", "id": "repeat", "input": { "count": { "$ref": "state.count" } }, "as": "i", "steps": [ ... ] }
+{ "type": "loop", "mode": "forEach", "id": "each", "input": { "items": { "$ref": "state.rows" } }, "as": "row",
+  "steps": [ ... ], "concurrency": 4, "onError": "continue" }
 ```
 
 ```json
-{ "type": "parallel", "id": "both", "branches": [ [ ...nodes... ], [ ...nodes... ] ] }
+{ "type": "parallel", "id": "both", "paths": [ [ ...nodes... ], [ ...nodes... ] ] }
 ```
 
-- Branch: first arm whose `expr` is true runs; an arm without `expr` is the default and must be last.
-- `while` (default): `maxRounds` 1 to 1000 required. Inside `while`/`for` bodies use `replace`/`merge`/`append`, not `create`.
-- `forEach`: each item runs on its own copy of state with `state.<as>` and `state.<as>Index`; `collect` is read per item; `state.<into>` gets the results in order. Drive it with `ref` (typed), not `expr`.
-- Parallel lines can't read each other's outputs or write the same key.
-- `expr` is one JS function `(state) => boolean`, sandboxed, 50 ms. **Control only**: never compute data with it.
+- `if`: the condition (`expression`, or `script` returning a boolean) sees **only** its `input`, never state. `true` runs `then`; `false`, a throw, or a non-boolean runs `else` (optional). For several cases, nest an `if` in `else`. Sandboxed, 50 ms. **Control only**: never compute data with it.
+- Loops: `for` reads `input.count` (0 to 1000), `forEach` reads `input.items` (up to 10,000). Each round or item runs on its own copy of state with `state.<as>` (and `state.<as>Index` for `forEach`), so `create` is fine in the body. **After the loop, every key the body wrote is an array** (one entry per round or item; `null` where it didn't run). There is no `while`.
+- Parallel paths can't read each other's outputs or write the same key; after the `parallel`, every path's outputs are present.
+- Removed in 0.61 (validation rejects them): `branch`, step `expr`, `while`, `maxRounds`, loop `ref`, `collect`, `into`, parallel `branches`.
 
 ### Transforms (reshaping data)
 

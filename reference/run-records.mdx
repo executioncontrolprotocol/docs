@@ -24,6 +24,7 @@ $ECP_HOME/
 ├── store/
 │   ├── executions/<id>.ecp.json  saved executions
 │   ├── executions/<id>.meta.json { id, version, manifestHash, createdAt, updatedAt, warnings }
+│   ├── executions/<id>/          the script files saved with that execution
 │   └── configs/<plugin-short>/<name>.json
 └── runs/<runId>/
     ├── run.json                  the run record
@@ -44,16 +45,16 @@ All writes are atomic (write to a temp file, then rename), so a crash never leav
   "schema": "@executioncontrolprotocol.run",
   "version": "1.0",
   "id": "run-20261124T194036Z-c3c1e8",
-  "execution": { "id": "slug-titles", "path": null, "manifestHash": "17ba72…", "executionVersion": 2 },
+  "execution": { "id": "slug-titles-3f2a91c0", "path": null, "manifestHash": "ff1a23…", "executionVersion": 2 },
   "status": "completed",
   "input": { "titles": ["Hello World"] },
-  "result": { "slugs": ["hello-world"] },
+  "result": { "slugged": [{ "slug": "hello-world" }] },
   "error": null,
   "startedAt": "2026-11-24T19:40:36.997Z",
   "endedAt": "2026-11-24T19:40:37.001Z",
-  "plugins": { "@executioncontrolprotocol/core": "0.60.0" },
-  "host": { "version": "0.60.0", "pid": 311633, "mode": "server" },
-  "cursor": { "completed": ["each-title"], "loops": {}, "branches": {}, "loopItems": {} },
+  "plugins": { "@executioncontrolprotocol/core": "0.62.0" },
+  "host": { "version": "0.62.0", "pid": 311633, "mode": "server" },
+  "cursor": { "completed": ["each-title"], "choices": {}, "loops": {}, "loopItems": { "each-title": { "completed": [0] } } },
   "warnings": [],
   "publishes": []
 }
@@ -68,18 +69,19 @@ All writes are atomic (write to a temp file, then rename), so a crash never leav
 | `error` | For failed runs: the failing step's issue, with `nodeId`, `code`, `message`, and `details` |
 | `plugins` | The plugin versions loaded for the run |
 | `host.mode` | `server` (background host) or `in-process` |
-| `cursor` | Progress used by resume: completed nodes, the node in progress, loop rounds, chosen branch arms |
+| `cursor` | Progress used by resume: completed nodes, the node in progress, loop rounds, finished `forEach` items, and the side each `if` took (`choices`) |
 | `publishes` | One entry per publish step: the source file, the published URL, and when a cleanup step deleted it |
 
 ## Step records
 
-One file per step run, in `steps/`. Steps inside loops are keyed by round (`increment#2.json`) or by item (`slugify#i3.json`; nested items join with `.`).
+One file per step run, in `steps/`. Steps inside loops are keyed by round (`tick#2.json`) or by item (`slugify#i3.json`; nested items join with `.`).
 
 ```json steps/slugify#i0.json
 {
   "nodeId": "slugify",
   "capabilityId": "@executioncontrolprotocol/core.transform",
   "status": "completed",
+  "items": [0],
   "input": { "title": "Hello World" },
   "output": { "slug": "hello-world" },
   "error": null,
@@ -91,7 +93,7 @@ One file per step run, in `steps/`. Steps inside loops are keyed by round (`incr
 }
 ```
 
-Step records also carry `items` (the `forEach` indexes), `expression` for JSONata steps, `config` as `{ id, version }`, `usage` entries a plugin recorded, `mediaTypes` corrections, and `captured` entries for every output file archived into the run. Step status is `completed`, `failed`, `skipped`, or `cancelled`.
+Step records also carry `items` (the `forEach` indexes, outermost first) or `round` (`for`), `expression` for JSONata steps, `config` as `{ id, version }`, `usage` entries a plugin recorded, `mediaTypes` corrections, and `captured` entries for every output file archived into the run. Step status is `completed`, `failed`, `skipped`, or `cancelled`.
 
 ## Events
 
@@ -104,10 +106,9 @@ Step records also carry `items` (the `forEach` indexes), `expression` for JSONat
 | Type | Data |
 | ---- | ---- |
 | `run.start` | `executionId?`, `path?`, `manifestHash`, `input` |
-| `step.start` / `step.end` / `step.skip` / `step.error` | `nodeId`, `round?`, `items?`, plus `capabilityId`, `durationMs`, `as`, or `error` |
-| `branch.select` | `nodeId`, `arm` (index or `null`) |
-| `loop.round` | `nodeId`, `round` (`while`, `for`) |
-| `loop.exhausted` | `nodeId`, `rounds` (`while` hit `maxRounds`) |
+| `step.start` / `step.end` / `step.skip` / `step.error` | `nodeId`, `round?`, `item?`, `items?`, plus `capabilityId`, `durationMs`, `as`, or `error` |
+| `if.select` | `nodeId`, `side` (`"then"`, `"else"`, or `null` when nothing ran), `reason` (`true`, `false`, `throw`, `missing`, or `non-boolean`) |
+| `loop.round` | `nodeId`, `round` (`for`) |
 | `loop.start` / `loop.end` | `nodeId`, `count`, `failed` (`forEach`) |
 | `loop.item.start` / `.end` / `.error` | `nodeId`, `index`, `durationMs` or `error` |
 | `run.interrupted` | `reason`: `host-restart` or `host-crash` |

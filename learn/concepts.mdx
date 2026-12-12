@@ -24,9 +24,9 @@ The `steps` array holds **nodes**. Four kinds exist:
 | Node | Does |
 | ---- | ---- |
 | **Step** (default) | Calls one capability with an `input` and commits the output to state under `as` |
-| **Branch** | Runs the first arm whose `expr` returns `true`, or a default arm |
-| **Loop** | Repeats its body: `while` a condition holds, `for` a count, or `forEach` item of an array |
-| **Parallel** | Runs several lines of nodes at the same time |
+| **If** | Runs its `then` list when its condition is `true`, and its `else` list otherwise |
+| **Loop** | Repeats its body: `for` a count, or `forEach` item of an array. Values the body writes become arrays after the loop. |
+| **Parallel** | Runs several paths of nodes at the same time |
 
 See [Control flow](/guides/control-flow).
 
@@ -38,7 +38,7 @@ Because data moves through state on the host, intermediate results never need to
 
 ## Expressions
 
-An `expr` is a one-argument JavaScript function, such as `"(state) => state.items.length > 0"`. Expressions **control** the graph: they gate a step, pick a branch arm, or drive a loop. They never reshape data; [transform steps](/guides/transforms-and-scripts) do that. Expressions run in a QuickJS sandbox with no file, network, or process access.
+An `if` condition is one JavaScript expression over the values bound to the node's `input`, such as `"input.items.length > 0"`. Conditions **control** the graph: they pick which side of an `if` runs. They never reshape data; [transform steps](/guides/transforms-and-scripts) do that. They run in a QuickJS sandbox with no file, network, or process access, and they see only their own input, never the whole run state.
 
 ## Capability
 

@@ -2,7 +2,7 @@
   "schema": "@executioncontrolprotocol.execution",
   "version": "2.0",
   "execution": {
-    "id": "slug-titles",
+    "label": "Slug titles",
     "accepts": {
       "type": "object",
       "properties": {
@@ -21,7 +21,7 @@
       "type": "object",
       "properties": {
         "slugs": {
-          "type": "array"
+          "type": "object"
         }
       }
     }
@@ -31,7 +31,11 @@
       "type": "loop",
       "mode": "forEach",
       "id": "each-title",
-      "ref": "state.titles",
+      "input": {
+        "items": {
+          "$ref": "state.titles"
+        }
+      },
       "as": "title",
       "steps": [
         {
@@ -70,9 +74,54 @@
           },
           "as": "item"
         }
-      ],
-      "collect": "state.item.slug",
-      "into": "slugs"
+      ]
+    },
+    {
+      "id": "list-slugs",
+      "uses": "@executioncontrolprotocol/core.transform",
+      "accepts": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "list"
+        ]
+      },
+      "input": {
+        "items": {
+          "$ref": "state.item"
+        }
+      },
+      "script": {
+        "lang": "js",
+        "source": "return { list: input.items.map((item) => item.slug) }"
+      },
+      "as": "slugs"
     }
   ]
 }

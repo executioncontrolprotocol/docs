@@ -3,7 +3,23 @@ title: "Changelog"
 description: "What changed in ECP (Execution Control Protocol): the realigned host, JSON executions, three operations, the MCP relay, the App, and the plugin SDK."
 ---
 
-## Realignment
+## 0.61.0 and 0.62.0
+
+A revised graph model and an App you can build executions in. Manifest version `2.0` was revised in place; there is no migration, so update executions written for 0.60.
+
+### Changed
+
+- **Control nodes.** `if` (with `accepts`, `input`, an `expression` or `script`, `then`, and `else`), `loop` (`for` with `input.count`, `forEach` with `input.items`), and `parallel` (`paths`). A condition sees only its own `input`, never the whole run state.
+- **Values after a loop are arrays.** Every key a loop body writes leaves the loop as an array, one entry per round or item.
+- **Merge ports.** A `$ref` list reads the value from whichever side of an `if` ran (`ECP_REF_AMBIGUOUS` when both could be present).
+- **Detached nodes.** An optional top-level `detached` list keeps nodes out of the flow while you edit. They never run, and validation reports them (`ECP_NODE_DETACHED`).
+- **The App edits.** Every node shows a flow section and a data section; order is drawn as flow lines. Add nodes from the capability menu, drag to connect typed ports, draw flow lines to reorder, wrap nodes in `if`, `loop`, or `parallel`, and configure them in a resizable side panel. Edits autosave, with undo and redo.
+
+### Removed
+
+- `branch` nodes and arms, the step-level `expr` gate, `while` loops and `maxRounds`, `ref`/`expr` loop drivers, `collect` and `into`, and `branches` on `parallel`
+
+## 0.60.0: realignment
 
 ECP (Execution Control Protocol) was rebuilt around a local host and a JSON execution manifest. This release breaks compatibility with the 0.5x field test; there is no migration shim.
 
