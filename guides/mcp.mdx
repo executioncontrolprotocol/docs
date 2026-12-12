@@ -63,7 +63,7 @@ Any client that can launch a stdio server works: the command is `ecp`, the argum
 2. It writes an execution and calls `execute` with `{ "execution": { "path": "flow.ecp.json" }, "mode": "validate" }`.
 3. It fixes the issues it gets back and validates again until the result is valid.
 4. It runs: `{ "execution": { "path": "flow.ecp.json" }, "input": { ... } }`.
-5. It saves the working execution with `commit`, and runs it by `{ "id": "..." }` next time.
+5. It saves the working execution with `{ "type": "execution", "action": "create", "path": "flow.ecp.json" }`. The host reads the file and its scripts itself, so nothing is inlined through the model, and returns the id it assigned. Next time it runs `{ "id": "..." }`.
 
 Each tool result has a text rendering and `structuredContent` with the same data. Failed operations come back with `isError: true` and one line per issue:
 
@@ -74,7 +74,7 @@ ECP_MANIFEST_INVALID — 1 validation error
 
 ## Paths and large results
 
-- Relative paths, in `execution.path`, `output.path`, and file references in inputs, resolve against the directory the client started `ecp mcp start` in. Prefer paths over inline manifests for local files.
+- Relative paths, in `execution.path`, `commit` `path`, `output.path`, and file references in inputs, resolve against the directory the client started `ecp mcp start` in. Prefer paths over inline manifests for local files.
 - Pass `output: { "path": "result.json" }` to write a large result to a file and get a short summary back instead of filling the context window.
 
 ## Host restarts

@@ -55,7 +55,7 @@ How it fits together:
 
 ### Scripts in files
 
-Long scripts read better in their own file. Use `path` instead of `source`; it resolves relative to the execution file:
+Long scripts read better in their own file. Use `path` instead of `source`; it resolves relative to the execution file and must stay inside its folder (no `..`, no absolute paths):
 
 ```json
 "script": { "lang": "js", "path": "scripts/build-rows.js" }
@@ -66,7 +66,7 @@ const rows = input.table.rows.filter((row) => row.status === "active")
 return { rows, count: rows.length }
 ```
 
-The App reloads when a script file changes, and the run record keeps the exact source that ran.
+The App shows the script's text in the node panel and reloads when the file changes. The run record keeps the exact source that ran. When you [commit](/reference/operations#commit) the execution file, its script files are saved with it.
 
 ### Sandbox and limits
 
@@ -140,7 +140,7 @@ Some capabilities take a **program** as an input field, for example a script tha
 
 The capability receives `const params = {"width":1200,"label":"hero"};` followed by the file's contents.
 
-- Exactly one of `source` or `path`. `path` resolves relative to the execution file.
+- Exactly one of `source` or `path`. `path` resolves relative to the execution file and must stay inside its folder.
 - `params` values can be literals or `$ref`s, and must serialize to JSON.
 - `$script` is only allowed where the capability's `accepts` expects a string, and the final text is checked against that schema (for example a `maxLength`).
 - `ecmaVersion` (default 2020) sets the syntax level for the check.

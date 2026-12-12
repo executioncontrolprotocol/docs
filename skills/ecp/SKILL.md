@@ -70,7 +70,7 @@ Start new executions by copying the closest example. Each example folder has a R
 3. **Validate.** `ecp execute flow.ecp.json --validate --json`. Fix each issue by `path` (JSON Pointer into the file), `code`, `suggestions`, and `available` (valid state paths). Repeat until `valid`.
 4. **Run.** `ecp execute flow.ecp.json --input '{...}' --json`. When running, always pass `--input` (use `'{}'` when there is none) so `accepts` defaults apply. Run input is always a JSON **object** keyed by `execution.accepts` properties: wrap a list as `{"numbers": [3, 9, 4]}`.
 5. **Inspect.** On `status: "failed"`, read `data.error` (it names the `nodeId`; provider errors carry `details.status` and `details.body`). More: `ecp retrieve --type run --id <runId> --include steps`.
-6. **Save.** When it works, give it `execution.id` and `ecp commit --type execution --action create --object @flow.ecp.json`. Later updates: `--action update --id <id> --object @file --if-version <n>`.
+6. **Save.** The file is your working copy; `commit` never writes it. When it works, `ecp commit --type execution --action create --path flow.ecp.json --json`: the host reads the file plus every script it references (nothing to inline) and returns the id it assigned in `data.id`. Don't pass `--id` on create, and `execution.id` in the file never picks the target. Later updates: `--action update --id <that id> --path flow.ecp.json --if-version <n>`. Over MCP: `commit` with `{ "type": "execution", "action": "create", "path": "flow.ecp.json" }`. `retrieve` reads saved executions by id only, never a file.
 
 `--json` prints `{ "ok": true, "data": ... }` or `{ "ok": false, "error": { "code", "message", "path", "suggestions", "issues" } }`. A failed **run** is still `ok: true` with `data.status: "failed"`. Exit codes: 0 ok, 1 run failed, 2 invalid request or execution, 3 plugin missing, 4 host unavailable.
 
@@ -81,7 +81,7 @@ Start new executions by copying the closest example. Each example folder has a R
   "schema": "@executioncontrolprotocol.execution",
   "version": "2.0",
   "execution": {
-    "id": "my-flow",
+    "label": "Greet",
     "accepts": { "type": "object", "properties": { "name": { "type": "string" } }, "required": ["name"] },
     "returns": { "type": "object", "properties": { "hello": { "type": "object" } } }
   },
@@ -99,7 +99,7 @@ Start new executions by copying the closest example. Each example folder has a R
 }
 ```
 
-- **Document:** `schema` and `version` are constants. `execution.accepts` property names become state keys (run input); `execution.returns` picks the result keys. `execution.id` (`^[a-z0-9][a-z0-9-]{0,63}$`) is needed to commit. Unknown fields are errors.
+- **Document:** `schema` and `version` are constants. `execution.accepts` property names become state keys (run input); `execution.returns` picks the result keys. Storage assigns the id when you commit (from the file name or `execution.label`). Unknown fields are errors.
 - **Step:** `id` (unique in the whole file), `uses` (capability id), `input`, `as` (state key for the output), optional `mode` (`create` default, `replace`, `merge`, `append`), `expr` gate, `config` id, `label`.
 - **State:** read with `{ "$ref": "state.key.path.0" }`. A value that may be missing (gated step, one branch arm) needs `"optional": true` and usually a `"fallback"`.
 - **Markers** (`$ref`, `$state`, `$script`) only appear inside `input` values. Node fields (`uses`, `as`, `expr`, loop `ref`) are plain.
@@ -132,7 +132,7 @@ Start new executions by copying the closest example. Each example folder has a R
 
 ### Transforms (reshaping data)
 
-Reshape data with a transform **step**, never inline. `@executioncontrolprotocol/core.transform` is always installed: the step declares `accepts` and `returns` (both `type: "object"` with `properties`), binds inputs with `$ref`, and has a plain `script` (`{ "lang": "js", "source": "..." }` or `"path": "scripts/x.js"` relative to the file). The script reads `input` and `return`s an object; it can't access files, network, or state directly. Limits: 1000 ms, 32 MiB.
+Reshape data with a transform **step**, never inline. `@executioncontrolprotocol/core.transform` is always installed: the step declares `accepts` and `returns` (both `type: "object"` with `properties`), binds inputs with `$ref`, and has a plain `script` (`{ "lang": "js", "source": "..." }` or `"path": "scripts/x.js"` relative to the file). Script paths must stay inside the execution's folder: `..`, absolute paths, and symlinks out fail with `ECP_SCRIPT_INVALID`, so copy shared scripts into each folder. The script reads `input` and `return`s an object; it can't access files, network, or state directly. Limits: 1000 ms, 32 MiB.
 
 JSONata alternative (`ecp plugins install jsonata`): `"uses": "@executioncontrolprotocol/jsonata.transform"` with `"expression": "{ \"names\": people.name[] }"` instead of `script`.
 

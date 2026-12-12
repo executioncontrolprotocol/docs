@@ -10,7 +10,7 @@ The App draws an ECP (Execution Control Protocol) execution as a graph and lets 
 ```bash
 ecp app flow.ecp.json        # open a file
 ecp app                      # pick from the *.ecp.json files in this folder
-ecp app --id slug-titles     # open a saved execution
+ecp app --id titles-3f2a91c0 # open a saved execution by id
 ecp app flow.ecp.json --no-open   # print the URL instead of opening a browser
 ```
 
@@ -20,7 +20,7 @@ Without an argument, the home view lists the `*.ecp.json` files under the curren
 
 ## Hot reload
 
-Opened files are watched. Save the `.ecp.json`, or any script file it references through `script.path` or `$script.path`, and the App reloads, validates again, and redraws within about half a second, keeping your viewport and selection. If a save leaves the file unparseable, the last good graph stays on screen with the load error until the next good save. A reload never interrupts a run in progress.
+Opened executions are watched, whether you opened a file or a saved execution. Save the `.ecp.json`, or any script file it references (`script.path` on a step or `if`, or `$script.path`), and the App reloads, validates again, and redraws within about half a second, keeping your viewport and selection. If a save leaves the file unparseable, the last good graph stays on screen with the load error until the next good save. A reload never interrupts a run in progress.
 
 That makes the App a good companion to an editor or a coding agent: let the agent edit the file and watch the graph and issues update.
 
@@ -29,7 +29,7 @@ That makes the App a good companion to an editor or a coding agent: let the agen
 | View | Shows |
 | ---- | ----- |
 | **Graph** | Every step with its capability and status. Route edges for branch arms (labelled with the arm), loops, and parallel lines; data edges for every `$ref`, `$state`, and `expr` read. Ports are typed from `accepts` and `returns`; file ports are labelled `file` or `url`. |
-| **Node panel** | The selected step's capability summary, its input bindings, schemas, script or expression, and config id. |
+| **Node panel** | The selected step's capability summary, its input bindings, schemas, script or expression, and config id. Scripts kept in files, including `if` condition scripts, show their text; a file that can't be read shows why. |
 | **Edge panel** | The selected binding or route: its `$ref` (with `optional` and `fallback`) or gate `expr`, and, after a run, the values that flowed through it. |
 | **Validation** | The issue list with codes, messages, and suggestions. Click an issue to select its node; nodes with errors get a badge. |
 | **Run** | An input form generated from `execution.accepts`, a **Run** button, live step status, loop progress (round, or `done / count` for `forEach`), the chosen branch arm, and the result or error. Captured images preview inline. |
@@ -39,6 +39,8 @@ That makes the App a good companion to an editor or a coding agent: let the agen
 ## Editing
 
 Route and gate expressions on graph edges can be edited in the edge panel. The App checks the syntax with the host's validator and saves to the file (for executions opened by path) or commits a new version (for saved executions, with a version check). For everything else, edit the file; hot reload brings the change in.
+
+A file you open is your working copy: the App edits it in place and never saves it anywhere else on its own. When it's ready, click **Commit** to save it, with the scripts it references, as a saved execution. The App shows the id the host assigned; open it with `ecp app --id <id>` or run it with `ecp execute <id>`.
 
 ## Security
 

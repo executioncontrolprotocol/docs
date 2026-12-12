@@ -205,12 +205,15 @@ ecp retrieve --type run --id <runId> --include steps
 
 ## Save it
 
-Saved executions can be run by id from anywhere, including MCP clients and the App:
+Saved executions can be run by id from anywhere, including MCP clients and the App. Commit the file; the host saves it with any scripts it references and prints the id it assigned:
 
 ```bash
-ecp commit --type execution --action create --object @titles.ecp.json
-ecp execute slug-titles --input '{"titles": ["Saved and reusable"]}'
+ecp commit --type execution --action create --path titles.ecp.json
+# execution  titles-3f2a91c0  1
+ecp execute titles-3f2a91c0 --input '{"titles": ["Saved and reusable"]}'
 ```
+
+The file stays yours: keep editing it and commit again with `--action update --id <id> --if-version <n>`.
 
 ## Next steps
 

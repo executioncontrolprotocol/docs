@@ -139,7 +139,12 @@ Executions never contain secrets or `$secret` references. Validation rejects the
 
 ## File paths and relative references
 
-When you run an execution from a file, relative paths in `script.path`, `$script.path`, and `file` references resolve from the directory of the `.ecp.json` file. Saved executions resolve from their stored location. Executions sent inline (over MCP or HTTP) must use absolute paths.
+An execution's folder is the directory of its `.ecp.json` file, or, for a saved execution, the folder the host keeps for it.
+
+- **Scripts** (`script.path` on a step or `if`, and `$script.path`) must live inside that folder. A path that is absolute, contains `..`, or is a symlink pointing outside the folder fails with `ECP_SCRIPT_INVALID`, at validation and at run time alike. To share a script between executions, copy it into each folder. Executions sent inline (over MCP or HTTP) have no folder, so their scripts use `source`.
+- **`file` references** are data, not code. Relative paths resolve from the folder; absolute paths work as written. Inline executions must use absolute paths.
+
+When you commit a file, its scripts are saved with it, so the saved execution keeps working wherever it runs.
 
 ## Next steps
 
