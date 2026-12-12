@@ -72,7 +72,7 @@ Validation runs in layers. Each layer runs only when the earlier ones pass, so y
 | ----- | ------ |
 | Load | The file exists, parses as JSON, and has the right `schema` and `version` |
 | Schema | Node shapes, marker syntax, each step's `input` against its capability's `accepts`, unknown capability ids |
-| Semantics | Unique ids, branch default arm last, loop fields per mode, `expr` and script syntax, transform contracts, config ids, no secrets |
+| Semantics | Unique ids, `if` sides and condition syntax, loop fields per mode, parallel paths, script syntax, transform contracts, config ids, no secrets |
 | Data flow | Every `$ref` points at something produced earlier, the path exists in the producer's `returns`, types fit, maybe-missing values are handled, no write conflicts |
 | Run input | The `--input` you pass against `execution.accepts` |
 
@@ -142,27 +142,27 @@ A failed step's error carries its `nodeId` and `path`, and, for provider failure
 
 ## Commit
 
-Once an execution works, save it so it can be reused by id:
+The `.ecp.json` file is your working copy: edit it, validate it, and run it by path as often as you like. Once it works, save it so it can be reused by id:
 
 ```bash
-ecp commit --type execution --action create --object @flow.ecp.json
-ecp execute my-flow --input @input.json
+ecp commit --type execution --action create --path flow.ecp.json
+ecp execute flow-3f2a91c0 --input @input.json
 ```
 
-The execution needs an `execution.id`. Updates and deletes need `--if-version` so two agents can't overwrite each other's work:
+The host reads the file and every script it references, stores them together, and returns the id it assigned. Nothing is inlined through the agent, and the file is never changed. Updates and deletes take that id and `--if-version`, so two agents can't overwrite each other's work:
 
 ```bash
-ecp commit --type execution --action update --id my-flow --object @flow.ecp.json --if-version 1
+ecp commit --type execution --action update --id flow-3f2a91c0 --path flow.ecp.json --if-version 1
 ```
 
-A stale version fails with `ECP_VERSION_CONFLICT` and names the current one.
+A stale version fails with `ECP_VERSION_CONFLICT` and names the current one. Over MCP, pass the same `path` to the `commit` tool.
 
 ## Tips for agents
 
 - Read `accepts` and `returns` before writing a step; don't guess field names.
-- Prefer file paths over inline manifests: errors point at real lines, and relative `script.path` files resolve.
+- Prefer file paths over inline manifests: errors point at real lines, and relative `script.path` files resolve. Keep scripts inside the execution's folder; paths with `..` or absolute paths are refused.
 - Use `--out <file>` (or `output.path` over MCP) for large results, and read the file instead of the console.
-- Keep `expr` for control and use [transform steps](/guides/transforms-and-scripts) for reshaping data.
+- Keep `if` conditions for control and use [transform steps](/guides/transforms-and-scripts) for reshaping data.
 - Never put secret values in an execution or in run input. Ask the user to run `ecp config secrets set`.
 
 ## Next steps

@@ -26,7 +26,7 @@ Validation failures carry an `issues` array. Each issue looks like this:
   message: string           // one sentence naming the offending value
   path: string              // JSON Pointer into the execution, or /input/... for run input
   nodeId?: string
-  line?: number; column?: number   // for expr and script syntax errors
+  line?: number; column?: number   // for condition and script syntax errors
   expected?: unknown        // the relevant schema fragment
   actual?: unknown          // the offending value (secrets never included)
   suggestions?: string[]    // concrete fixes, e.g. "did you mean 'text'?"
@@ -38,10 +38,10 @@ Validation failures carry an `issues` array. Each issue looks like this:
 
 | Code | When | HTTP | Exit | What to do |
 | ---- | ---- | ---- | ---- | ---------- |
-| `ECP_REQUEST_INVALID` | The operation input breaks its schema or rules, such as `id` with `query`, or an update without `ifVersion` | 400 | 2 | Fix the request |
+| `ECP_REQUEST_INVALID` | The operation input breaks its schema or rules, such as `id` with `query`, an update without `ifVersion`, or an execution `create` with an `id` | 400 | 2 | Fix the request |
 | `ECP_EXECUTION_LOAD` | The file is missing, not JSON, or has the wrong `schema` or `version` | 400 | 2 | Check the path and the document header |
 | `ECP_NOT_FOUND` | Unknown execution, config, run, capability, or plugin id | 404 | 2 | Use a suggested id or list with `retrieve` |
-| `ECP_ALREADY_EXISTS` | Create on an id that exists | 409 | 2 | Update it instead, or pick a new id |
+| `ECP_ALREADY_EXISTS` | Config create on an id that exists | 409 | 2 | Update it instead, or pick a new id |
 | `ECP_VERSION_CONFLICT` | `ifVersion` is stale | 409 | 2 | Re-read, reapply your change, retry with the current version |
 | `ECP_PATCH_INVALID` | A patch doesn't apply or names an unknown node | 422 | 2 | Fix the op named in the message |
 
@@ -54,16 +54,15 @@ Validation failures carry an `issues` array. Each issue looks like this:
 | `ECP_PLUGINS_MISSING` | `uses` belongs to a known first-party plugin that isn't installed | 3 | Run the `ecp plugins install` command in the message |
 | `ECP_INPUT_INVALID` | A step's input doesn't match its `accepts`, or run input doesn't match `execution.accepts` | 2 | Compare with `expected` |
 | `ECP_REF_UNRESOLVED` | A `$ref` names a key nothing produced before this point | 2 | Pick from `available`, or reorder steps |
-| `ECP_REF_MAYBE_MISSING` | A `$ref` names a key that may not exist (gated, or in one branch arm) | 2 | Add `"optional": true` and a `fallback`, or restructure |
+| `ECP_REF_MAYBE_MISSING` | A `$ref` names a key that may not exist (written on one side of an `if`) | 2 | Use a merge port, or add `"optional": true` and a `fallback` |
 | `ECP_REF_PATH_INVALID` | The path doesn't exist in the producer's `returns` | 2 | Use the suggested property |
 | `ECP_TYPE_MISMATCH` | The referenced type can't fit the target, or a local file goes into a URL-only input | 2 | Add a transform, or a publish step for files |
-| `ECP_COMMIT_CONFLICT` | Two writers for one key, `create` on an existing key, or `create` inside a `while`/`for` body | 2 (1 at run time) | Use `replace`, `merge`, or `append`, or rename `as` |
+| `ECP_COMMIT_CONFLICT` | Two writers for one key, or `create` on an existing key | 2 (1 at run time) | Use `replace`, `merge`, or `append`, or rename `as` |
 | `ECP_RETURNS_UNRESOLVED` | An `execution.returns` key is never produced (error) or might not be (warning) | 2 | Produce the key, or drop it from `returns` |
-| `ECP_EXPR_INVALID` | `expr` syntax error, or an `$expr` marker in `input` | 2 | Fix at `line`/`column`; use a transform step for data |
-| `ECP_SCRIPT_INVALID` | Script syntax error, missing script file, or both or neither of `source`/`path` | 2 (1 at run time) | Fix the script or its path |
+| `ECP_EXPR_INVALID` | `if` expression syntax error, or an `$expr` marker in `input` | 2 | Fix at `line`/`column`; use a transform step for data |
+| `ECP_SCRIPT_INVALID` | Script syntax error, missing script file, a script path outside the execution's folder (absolute, `..`, or a symlink out), or both or neither of `source`/`path` | 2 (1 at run time) | Fix the script, or copy it into the execution's folder |
 | `ECP_CONFIG_UNKNOWN` | The step's `config` doesn't exist | 2 | Create it with `ecp commit --type config` |
 | `ECP_CONFIG_INVALID` | The config fails the plugin's config schema | 2 | Fix `values` |
-| `ECP_LOOP_UNTYPED` | A `forEach` is driven by `expr`, so item types are unknown (warning) | 0 | Drive it with `ref` |
 
 ## Run time
 

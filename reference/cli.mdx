@@ -35,14 +35,15 @@ ecp retrieve [FLAGS]
 
 | Flag | Type | Default | Allowed options | Description |
 | --- | --- | --- | --- | --- |
-| `--filter` | option | — | — | Narrow a list with key=value (repeatable): plugin, executionId, status, clientRequestId; e.g. status=failed. |
+| `--filter` | option | — | — | Narrow a list with key=value (repeatable): plugin, executionId, status, clientRequestId, dir; e.g. status=failed. |
 | `--format` | option | — | — | Formatter id when --type formatter. |
 | `--id` | option | — | — | Fetch one item by id instead of listing. |
-| `--include` | option | — | — | Comma-separated extras: run detail (steps, events, manifest, state) or schema document with --type schema. |
+| `--include` | option | — | — | Comma-separated extras: run detail (steps, events, manifest, state, scripts) or schema document with --type schema. |
 | `--json` | boolean | — | — | Print one JSON object on stdout: \{ ok: true, data } on success, \{ ok: false, error } on failure (exit code non-zero). |
 | `--limit` | option | — | — | Maximum rows to return (default 10, max 100). |
 | `--no-start-host` | boolean | — | — | Do not start a background host when one is not already running. |
 | `--out` | option | — | — | Write full JSON result to this file and print a one-line summary. |
+| `--path` | option | — | — | Fetch one execution file by absolute or cwd-relative path. |
 | `--query` | option | — | — | Fuzzy search string when listing capabilities or executions. |
 | `--type` | option | — | capability, execution, config, run, plugin, formatter, schema | What to list or fetch (capability, execution, config, run, plugin, formatter, schema). |
 
@@ -110,12 +111,14 @@ ecp commit [FLAGS]
 | Flag | Type | Default | Allowed options | Description |
 | --- | --- | --- | --- | --- |
 | `--action` | option | — | create, update, delete | create, update, or delete. |
+| `--draft` | boolean | — | — | Store despite L2/L3 validation errors when L1 passes. |
 | `--id` | option | — | — | Object id (required for update/delete and optional on create). |
-| `--if-version` | option | — | — | Expected objectVersion for optimistic concurrency. |
+| `--if-version` | option | — | — | Expected version for optimistic concurrency (integer for ids, string for paths). |
 | `--json` | boolean | — | — | Print one JSON object on stdout: \{ ok: true, data } on success, \{ ok: false, error } on failure (exit code non-zero). |
 | `--no-start-host` | boolean | — | — | Do not start a background host when one is not already running. |
 | `--object` | option | — | — | Full object JSON, @file, or - (stdin). |
 | `--patch` | option | — | — | JSON Patch array, @file, or - (stdin) for updates. |
+| `--path` | option | — | — | Update or delete an execution file by absolute or cwd-relative path. |
 | `--type` | option | — | execution, config | Object family to change (execution or config). |
 
 #### Examples

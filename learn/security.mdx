@@ -27,6 +27,8 @@ See [Configs and secrets](/guides/configs-and-secrets).
 
 Gate expressions and transform scripts run in QuickJS (WebAssembly), not in Node. They have no `require`, `process`, network, timers, or file access, and they run under CPU-time and memory limits. Scripts see file references as plain JSON, never file contents.
 
+Script files must live inside the execution's folder. A `script.path` or `$script.path` that is absolute, contains `..`, or is a symlink pointing outside the folder is refused at validation and at run time alike, so an execution can't load code from elsewhere on your machine.
+
 ## Plugins run with your permissions
 
 Plugin handlers run inside the host, as you. There is no plugin sandbox and no allowlist today, and the file service has no path or URL sandbox. Treat installing a plugin like installing any npm package:

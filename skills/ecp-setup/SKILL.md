@@ -10,7 +10,7 @@ description: >-
 license: Apache-2.0
 compatibility: macOS, Linux, or Windows with a shell and network access. Installs Node.js 22.12+ if needed.
 metadata:
-  version: "0.60.0"
+  version: "0.62.0"
   homepage: "https://executioncontrolprotocol.io/getting-started/agents"
 ---
 
@@ -27,7 +27,7 @@ ecp --version
 ```
 
 - Node.js **22.12 or later** is required. Any current LTS release (22, 24, or 26) works.
-- If `ecp --version` already shows **0.60.0 or later**, skip steps 2 and 3. If you are reading this skill, step 4 is done too.
+- If `ecp --version` already shows **0.62.0 or later**, skip steps 2 and 3. If you are reading this skill, step 4 is done too.
 - Detect the OS (`uname -s`, or `$env:OS` in PowerShell) and use the matching commands below.
 
 ## 2. Install Node.js (only if missing or older than 22.12)
@@ -63,7 +63,7 @@ npm install -g @executioncontrolprotocol/cli
 ecp --version
 ```
 
-`ecp --version` must show 0.60.0 or later. If it shows an older version, run `npm install -g @executioncontrolprotocol/cli@latest`. To work from unreleased source instead:
+`ecp --version` must show 0.62.0 or later. If it shows an older version, run `npm install -g @executioncontrolprotocol/cli@latest`. To work from unreleased source instead:
 
 ```bash
 git clone https://github.com/executioncontrolprotocol/executioncontrolprotocol.git

@@ -1,16 +1,16 @@
 ---
 title: "The App"
-description: "See an ECP (Execution Control Protocol) execution as a live graph with ecp app: validation issues on the nodes, run it with a generated input form, watch step status, and replay past runs."
+description: "Build and edit ECP (Execution Control Protocol) executions visually with ecp app: a live graph with typed ports, drag-to-connect, autosave and undo, validation on the nodes, runs with a generated input form, and run replay."
 ---
 
-The App draws an ECP (Execution Control Protocol) execution as a graph and lets you validate it, run it, and replay its runs in the browser. It is served by your local [host](/guides/host) and talks only to the host's API, so what you see is exactly what the CLI and MCP clients see.
+The App draws an ECP (Execution Control Protocol) execution as a graph. You can build and edit it on the canvas, validate it, run it, and replay its runs in the browser. It is served by your local [host](/guides/host) and talks only to the host's API, so what you see is exactly what the CLI and MCP clients see.
 
 ## Open it
 
 ```bash
-ecp app flow.ecp.json        # open a file
-ecp app                      # pick from the *.ecp.json files in this folder
-ecp app --id slug-titles     # open a saved execution
+ecp app flow.ecp.json         # open a file
+ecp app                       # pick from the *.ecp.json files in this folder
+ecp app --id titles-3f2a91c0  # open a saved execution by id
 ecp app flow.ecp.json --no-open   # print the URL instead of opening a browser
 ```
 
@@ -18,31 +18,55 @@ ecp app flow.ecp.json --no-open   # print the URL instead of opening a browser
 
 Without an argument, the home view lists the `*.ecp.json` files under the current folder, your saved executions, and recent runs.
 
+## Files and saved executions
+
+The App opens two kinds of execution:
+
+- **A file** is your working copy. The App edits it in place, and so can your editor or a coding agent at the same time. When it's ready, click **Commit** in the header to save it, with the scripts it references, as a saved execution. The App shows the id the host assigned; open it with `ecp app --id <id>` or run it with `ecp execute <id>`. The file itself never changes on commit.
+- **A saved execution** lives in the host's storage. Every edit you make saves a new version, with a version check.
+
 ## Hot reload
 
-Opened files are watched. Save the `.ecp.json`, or any script file it references through `script.path` or `$script.path`, and the App reloads, validates again, and redraws within about half a second, keeping your viewport and selection. If a save leaves the file unparseable, the last good graph stays on screen with the load error until the next good save. A reload never interrupts a run in progress.
+Both kinds are watched. When the `.ecp.json` or any script file it references changes (`script.path` on a step or an `if`, or `$script.path`), the App reloads, validates again, and redraws within about half a second, keeping your viewport and selection. If a save leaves the file unparseable, the last good graph stays on screen with the load error until the next good save. A reload never interrupts a run in progress.
 
 That makes the App a good companion to an editor or a coding agent: let the agent edit the file and watch the graph and issues update.
 
-## What you see
+## Reading the graph
 
-| View | Shows |
-| ---- | ----- |
-| **Graph** | Every step with its capability and status. Route edges for branch arms (labelled with the arm), loops, and parallel lines; data edges for every `$ref`, `$state`, and `expr` read. Ports are typed from `accepts` and `returns`; file ports are labelled `file` or `url`. |
-| **Node panel** | The selected step's capability summary, its input bindings, schemas, script or expression, and config id. |
-| **Edge panel** | The selected binding or route: its `$ref` (with `optional` and `fallback`) or gate `expr`, and, after a run, the values that flowed through it. |
+- **Nodes.** Steps, the execution's **Inputs** and **Outputs**, and one control node for each `if`, `parallel`, and `loop`. Each node has a **flow** section (`do` in; `then`, `else`, `each`, or `path N` out) and a **data** section with typed ports from `accepts` and `returns`.
+- **Flow lines** show the order nodes run in. They come from the structure of the execution, so you never draw them by hand to make a run order valid. Grey lines are the main sequence and parallel paths, green is `then`, red is `else`, and indigo is a loop body.
+- **Data branches** show every `$ref` and `$state` read, from the producing port to the reading port. Values after a loop are arrays, and the reading port's type shows it (`T[]`). File ports are labelled `file` or `url`; a `url` port needs a publish step before a local file can reach it.
+- **Detached nodes** sit off the main chain with a **disconnected** badge until you connect them.
+
+## Editing on the canvas
+
+There is no Save button. Every change saves on its own, and the header shows **Saving…**, **Saved**, or the error.
+
+- **Add a node.** Right-click the canvas, or drag a port or a flow handle onto empty canvas, to open the capability menu. Search it or browse by plugin; the **Core** group has the control node and transforms. A node added from a port is wired to the first compatible input.
+- **Connect data.** Drag from an output port to an input port. Incompatible ports dim and refuse the drop, and so does a read that would run before its writer. Inputs, step outputs, and a loop's `item` and `index` (inside that loop) can all be sources.
+- **Change the order.** Drag between flow ports to move a chain of nodes. A flow line that wouldn't make a valid execution is refused while you drag.
+- **Structure.** Right-click a node to **Wrap in** an `if`, `parallel`, or `loop` (parallel needs two or more selected nodes). Right-click a control node to **Add node in then** or **else**, **Add path**, **Add node in the loop**, or **Delete with its nodes**.
+- **Delete.** Press **Delete** or **Backspace**, or use the menu. Deleting a branch removes the `$ref`; deleting a control node keeps its nodes and splices them into place; deleting a flow line detaches what follows it.
+- **Configure.** Select a node, or choose **Configure**, to edit it in the right-hand panel: labels, a control node's **Kind** (`if`, `for`, `forEach`, `parallel`), its inputs as references or literal values, an `if` condition as an expression or a script, loop concurrency and error handling, parallel paths, and transform scripts. Scripts kept in files show their text and save back to that file.
+- **Move and undo.** Drag nodes to arrange them; positions are kept in your browser, not in the execution, and **Auto layout** clears them. Undo and redo are in the canvas controls and on **Ctrl/Cmd+Z**, **Shift+Ctrl/Cmd+Z**, and **Ctrl/Cmd+Y**.
+
+If someone else changes the execution while you edit, the App reloads it, reapplies your pending edits that still fit, and tells you about any it had to drop. While a run is live or a past run is replayed, the execution is read-only.
+
+## Panels
+
+| Panel | Shows |
+| ----- | ----- |
+| **Graph** | The selected node or connection: capability summary, bindings, schemas, scripts, config id, and the fields you can edit. A file that can't be read shows why. |
 | **Validation** | The issue list with codes, messages, and suggestions. Click an issue to select its node; nodes with errors get a badge. |
-| **Run** | An input form generated from `execution.accepts`, a **Run** button, live step status, loop progress (round, or `done / count` for `forEach`), the chosen branch arm, and the result or error. Captured images preview inline. |
+| **Run** | An input form generated from `execution.accepts`, a **Run** button, live step status, loop progress, the side an `if` took, and the result or error. Captured images preview inline. |
 | **Runs** | Past runs of this execution. Selecting one replays its statuses on the graph and shows step inputs and outputs. |
 | **JSON** | The manifest in a read-only editor. |
 
-## Editing
-
-Route and gate expressions on graph edges can be edited in the edge panel. The App checks the syntax with the host's validator and saves to the file (for executions opened by path) or commits a new version (for saved executions, with a version check). For everything else, edit the file; hot reload brings the change in.
+Drag the panel's left edge to resize it; double-click the edge to reset it.
 
 ## Security
 
-The App binds loopback only and needs the host token for every API call. It never sees secret values: config objects show `$secret` references, and run data is redacted. It is not a chat client and makes no model calls of its own.
+The App binds loopback only and needs the host token for every API call. It reads and writes only the file you opened and the scripts it references. It never sees secret values: config objects show `$secret` references, and run data is redacted. It is not a chat client and makes no model calls of its own.
 
 ## Next steps
 

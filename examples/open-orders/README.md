@@ -12,4 +12,4 @@ Run the commands below from this folder (`ecp-examples/open-orders`).
 ecp execute open-orders.ecp.json --input '{}'
 ```
 
-Generated from `examples/catalog.json` for ECP 0.60.0. Do not edit by hand.
+Generated from `examples/catalog.json` for ECP 0.62.0. Do not edit by hand.

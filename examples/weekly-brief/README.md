@@ -20,4 +20,4 @@ ecp config secrets set anthropic.apiKey   # paste the value when prompted
 ecp execute weekly-brief.ecp.json --input '{"signals": ["Shipped the new onboarding", "Churn down 2%"]}'
 ```
 
-Generated from `examples/catalog.json` for ECP 0.60.0. Do not edit by hand.
+Generated from `examples/catalog.json` for ECP 0.62.0. Do not edit by hand.

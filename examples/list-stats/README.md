@@ -12,4 +12,4 @@ Run the commands below from this folder (`ecp-examples/list-stats`).
 ecp execute list-stats.ecp.json --input '{"numbers": [3, 9, 4]}'
 ```
 
-Generated from `examples/catalog.json` for ECP 0.60.0. Do not edit by hand.
+Generated from `examples/catalog.json` for ECP 0.62.0. Do not edit by hand.

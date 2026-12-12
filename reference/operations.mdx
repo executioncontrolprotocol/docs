@@ -32,7 +32,7 @@ interface RetrieveInput {
   id?: string             // one item in full
   query?: string          // search: capability, execution, config
   filter?: { plugin?: string; executionId?: string; status?: RunStatus; clientRequestId?: string }
-  include?: Array<"steps" | "events" | "manifest" | "state" | "document">
+  include?: Array<"steps" | "events" | "manifest" | "state" | "document" | "scripts">
   limit?: number          // default 10, max 100
   format?: string         // formatter id; default JSON
   output?: { path: string }   // write the full result to a file, respond with a summary
@@ -40,6 +40,8 @@ interface RetrieveInput {
 ```
 
 - `id` and `query` can't be combined. With neither, you get a list: runs and executions newest first, everything else alphabetical.
+- `retrieve` reads what is stored. An `.ecp.json` file on disk is a working copy: run it with `execute { path }` and save it with `commit { path }`.
+- For an execution, `include: ["scripts"]` adds `scripts`, the text of every script file it references, keyed by the path as written. A file that can't be read is listed in `scriptErrors` with the reason instead.
 - Search tokenizes the query and scores matches in ids, summaries, and use cases. It is deterministic.
 - An unknown id fails with `ECP_NOT_FOUND` and suggests close ids.
 
@@ -80,7 +82,7 @@ interface ExecuteInput {
 
 Exactly one of `execution`, `resume`, or `cancel`.
 
-- **`path`** must end in `.ecp.json`. The CLI and MCP relay resolve relative paths against their working directory.
+- **`path`** must end in `.ecp.json`. The CLI and MCP relay resolve relative paths against their working directory. A path runs the file as it is on disk, with its scripts read from its folder; nothing is saved. An `id` runs the latest saved version.
 - **`mode: "validate"`** returns `{ validation: { valid, issues, manifestHash, schemaHash } }` and never creates a run. Invalid executions come back as `ok: false` with every issue.
 - **A run** returns `{ runId, status, validation, result?, error?, steps, warnings? }`, where `steps` lists each node's status and duration.
 - **`wait: false`**, or a run still going at `waitTimeoutMs`, returns `status: "running"`. Poll with `retrieve { type: "run", id }`.
@@ -98,28 +100,33 @@ In the CLI, a positional argument that ends in `.ecp.json` or contains a path se
 
 ## commit
 
-Create, update, or delete stored executions and configs.
+Create, update, or delete stored executions and configs. `commit` writes to storage only: it never writes a file on disk.
 
 ```ts
 interface CommitInput {
   type: "execution" | "config"
   action: "create" | "update" | "delete"
-  id?: string            // required for update and delete
-  object?: unknown       // create: the object; update: a full replacement
-  patch?: PatchOp[]      // update only; instead of object
-  ifVersion?: number     // required for update and delete
+  id?: string                        // the stored record to update or delete
+  path?: string                      // execution: an .ecp.json file to save (read, never written)
+  object?: unknown                   // create: the object; update: a full replacement
+  patch?: PatchOp[]                  // update only
+  scripts?: Record<string, string>   // execution, with object or patch: script files to store
+  ifVersion?: number                 // required for update and delete
 }
 // → { type, id, version, warnings? }   (version is null after delete)
 ```
 
-- Executions are fully validated before saving. They need `execution.id`.
-- Configs are validated against the plugin's config schema; the plugin must be installed.
-- Creating an existing id fails with `ECP_ALREADY_EXISTS`. A stale `ifVersion` fails with `ECP_VERSION_CONFLICT`, which names the current version.
+- **Execution ids belong to storage.** `create` takes no `id`: the host assigns one, such as `flow-3f2a91c0`, and returns it. `update` and `delete` take that id. `execution.id` inside the manifest never picks what gets saved.
+- **Saving a file.** Pass `path` to save an `.ecp.json` file together with every script it references. The host reads the scripts from the file's folder, so nothing goes through your client. Committing the same file again with `create` makes a second record; use `update` with the id to replace the first.
+- **Exactly one source:** `path`, `object`, or (for `update`) `patch`. `scripts` sends script files inline with `object` or `patch`, for clients that can't share files with the host.
+- Executions are fully validated before saving, scripts included. Configs are validated against the plugin's config schema; the plugin must be installed.
+- An unknown id fails with `ECP_NOT_FOUND`. A stale `ifVersion` fails with `ECP_VERSION_CONFLICT`, which names the current version.
 - Capabilities, runs, plugins, formatters, and schemas are read-only.
 
 ```bash
-ecp commit --type execution --action create --object @flow.ecp.json
-ecp commit --type execution --action update --id my-flow --patch @fix.json --if-version 2
+ecp commit --type execution --action create --path flow.ecp.json
+ecp commit --type execution --action update --id flow-3f2a91c0 --path flow.ecp.json --if-version 1
+ecp commit --type execution --action update --id flow-3f2a91c0 --patch @fix.json --if-version 2
 ecp commit --type config --action delete --id anthropic/old --if-version 3
 ```
 

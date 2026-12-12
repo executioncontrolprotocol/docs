@@ -8,7 +8,7 @@ Real executions rarely pass one capability's output straight into the next. Fiel
 | Tool | Job | Where it goes |
 | ---- | --- | ------------- |
 | **Transform step** | Reshape data: compute a new value from earlier outputs | A step that uses `core.transform` (JavaScript) or `jsonata.transform` |
-| **Expression** (`expr`) | Control: decide whether a step runs, which arm, how many rounds | `expr` on a step, branch arm, or loop |
+| **Condition** | Control: decide which side of an `if` runs | `expression` or `script` on an `if` node |
 | **`$script` marker** | Pass code as data to a capability that runs it somewhere else | Inside a step's `input` |
 
 The rule behind this split: **every transformation is a visible node with typed inputs and outputs.** Nothing reshapes data on an edge, so validation can check every connection and the App can draw it.
@@ -55,7 +55,7 @@ How it fits together:
 
 ### Scripts in files
 
-Long scripts read better in their own file. Use `path` instead of `source`; it resolves relative to the execution file:
+Long scripts read better in their own file. Use `path` instead of `source`; it resolves relative to the execution file and must stay inside its folder (no `..`, no absolute paths):
 
 ```json
 "script": { "lang": "js", "path": "scripts/build-rows.js" }
@@ -66,7 +66,7 @@ const rows = input.table.rows.filter((row) => row.status === "active")
 return { rows, count: rows.length }
 ```
 
-The App reloads when a script file changes, and the run record keeps the exact source that ran.
+The App shows the script's text in the node panel and reloads when the file changes. The run record keeps the exact source that ran. When you [commit](/reference/operations#commit) the execution file, its script files are saved with it.
 
 ### Sandbox and limits
 
@@ -114,13 +114,15 @@ Each evaluation runs in a short-lived child process with its own memory cap and 
 
 ## Expressions
 
-Expressions are for control only. They are one-argument JavaScript functions that read state and return a boolean (or, for `for` and `forEach` loop drivers, a count or an array):
+Conditions are for control only. An `if` node's `expression` is one JavaScript expression over the values bound to its `input`, and it returns a boolean:
 
 ```json
-{ "id": "translate", "uses": "@executioncontrolprotocol/anthropic.generate", "expr": "(state) => state.locale !== 'en'", "input": { "prompt": { "$ref": "state.prompt.prompt" } }, "as": "translation" }
+"accepts": { "type": "object", "properties": { "locale": { "type": "string" } }, "required": ["locale"] },
+"input": { "locale": { "$ref": "state.locale" } },
+"expression": "input.locale !== 'en'"
 ```
 
-If you find yourself wanting an expression to produce a value for an input, add a transform step instead. Inline `$expr` markers in `input` are rejected with `ECP_EXPR_INVALID`. See [Control flow](/guides/control-flow#expressions) for the rules.
+A condition sees only its `input`, never the whole run state. If you find yourself wanting a condition to produce a value, add a transform step instead. Inline `$expr` markers in `input` are rejected with `ECP_EXPR_INVALID`. See [Control flow](/guides/control-flow#if) for the rules.
 
 ## Passing code with `$script`
 
@@ -140,7 +142,7 @@ Some capabilities take a **program** as an input field, for example a script tha
 
 The capability receives `const params = {"width":1200,"label":"hero"};` followed by the file's contents.
 
-- Exactly one of `source` or `path`. `path` resolves relative to the execution file.
+- Exactly one of `source` or `path`. `path` resolves relative to the execution file and must stay inside its folder.
 - `params` values can be literals or `$ref`s, and must serialize to JSON.
 - `$script` is only allowed where the capability's `accepts` expects a string, and the final text is checked against that schema (for example a `maxLength`).
 - `ecmaVersion` (default 2020) sets the syntax level for the check.
@@ -153,9 +155,9 @@ The capability receives `const params = {"width":1200,"label":"hero"};` followed
 | ----------- | --- |
 | Rename, filter, combine, or format values between steps | `core.transform` or `jsonata.transform` |
 | Build a prompt from several earlier outputs | `core.transform` |
-| Skip a step under a condition | `expr` on the step |
-| Pick one of several paths | `branch` with arm `expr`s |
-| Repeat until good enough | `while` loop with an `expr` |
+| Run a step only under a condition | An `if` with that step in `then` |
+| Pick one of several paths | An `if`, with another `if` in its `else` |
+| Repeat a fixed number of times | A `for` loop |
 | Process each row of a list | `forEach` loop with a transform in the body |
 | Send a script to a service that runs it | `$script` in the capability's input |
 

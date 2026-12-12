@@ -80,8 +80,8 @@ mkdir ecp-examples -Force; curl.exe -fsSL https://codeload.github.com/executionc
 | ------- | ----- | ------- |
 | `hello` | The smallest useful execution: one transform step | core |
 | `list-stats` | Run input wrapping a list; sum, max, and mean in one transform | core |
-| `slug-titles` | Run input, a `forEach` loop, `collect` and `into` | core |
-| `control-flow` | `while` and `for` loops, `parallel`, and a `branch` | core |
+| `slug-titles` | Run input, a `forEach` loop, and reading its results as an array | core |
+| `control-flow` | A `for` loop, `parallel`, and an `if` with `else` meeting at a merge port | core |
 | `open-orders` | Parse a CSV next to the execution and total the open rows | core |
 | `reshape-items` | Reshape a list with one transform | core |
 | `jsonata-names` | A JSONata transform | `jsonata` |
@@ -92,12 +92,12 @@ mkdir ecp-examples -Force; curl.exe -fsSL https://codeload.github.com/executionc
 
 If you are an agent setting up ECP without the skills, do the following, checking each result before moving on. Ask the user before anything that needs their input.
 
-1. **Check.** Run `node --version` and `ecp --version`. Node.js must be 22.12 or later. If `ecp` reports 0.60.0 or later, skip to step 4.
+1. **Check.** Run `node --version` and `ecp --version`. Node.js must be 22.12 or later. If `ecp` reports 0.62.0 or later, skip to step 4.
 2. **Install Node.js** if it's missing or too old.
    - macOS and Linux: `curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.41.0/install.sh | bash`, then `export NVM_DIR="$HOME/.nvm"; . "$NVM_DIR/nvm.sh"; nvm install --lts; nvm alias default 'lts/*'`.
    - Windows: `winget install --id OpenJS.NodeJS.LTS -e --accept-source-agreements --accept-package-agreements`, then open a new terminal.
    - Anything else: https://nodejs.org/en/download.
-3. **Install the CLI.** `npm install -g @executioncontrolprotocol/cli`, then `ecp --version`. If it's below 0.60.0, [build from source](/getting-started/build-from-source).
+3. **Install the CLI.** `npm install -g @executioncontrolprotocol/cli`, then `ecp --version`. If it's below 0.62.0, [build from source](/getting-started/build-from-source).
 4. **Download the examples** with the command above, into the user's working folder.
 5. **Run** `cd ecp-examples/hello && ecp execute hello.ecp.json --input '{}'`. Expect `greet  completed`.
 6. **Plugins.** `ecp plugins install jsonata`. If the user wants Claude models: `ecp plugins install anthropic` and `ecp host stop` (so the next command starts a host that has it), then `ecp commit --type config --action create --object @ecp-examples/configs/anthropic.default.json`, then ask the **user** to run `ecp config secrets set anthropic.apiKey` in their own terminal. Never ask for the key in chat.
