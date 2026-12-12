@@ -167,7 +167,7 @@ A step uses `<plugin>/default` automatically, or `"config": "<plugin>/<name>"`. 
 
 - The host starts on demand and stops after 15 idle minutes. `ecp host status`, `ecp host logs`, `ecp host restart`.
 - MCP: `ecp mcp start` (stdio) exposes exactly `retrieve`, `execute`, `commit`. Their JSON matches the CLI operations; pass `execution: { "path": "flow.ecp.json" }` and `mode: "validate"` to validate.
-- App: `ecp app flow.ecp.json` opens a live graph that reloads when the file changes. Suggest it so the user can watch your edits.
+- App: `ecp app flow.ecp.json` opens a live graph that reloads when the file or its scripts change. Suggest it so the user can watch your edits. The user can also edit the same file visually there (it autosaves to the file), so re-read the file before your next edit. Its **Commit** button saves the file as a new saved execution.
 
 ## Errors: what to do
 
